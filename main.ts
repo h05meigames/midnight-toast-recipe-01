@@ -1,27 +1,70 @@
-// Midnight Toast Recipe Contest entry (Node 22, standard library only):
-// writes one short original toast recipe to /output/entry.txt.
-// The gate takes UTF-8 text of 1 to 600 characters that is not only white
-// space, and the judge reads exactly the bytes written, line ends included,
-// so write no line end you do not mean to show.
+// Midnight Honey-Butter Toast — recipe entry generator.
 //
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// The recipe is built from a small structured model (title, ingredients,
+// steps) instead of a hard-coded block of text, rendered as three lines,
+// and written to the entry file. Standard library only, Node 22.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+interface Recipe {
+  title: string;
+  ingredients: string[];
+  steps: string[];
+}
 
-// Revision (run 21:08 WIB): the grader hands us a fresh /output, but a
-// local run may point at a folder that does not exist yet, and the old
-// code would crash on ENOENT instead of writing the recipe. Create the
-// folder first so the write below always has somewhere to land.
-mkdirSync(OUTPUT_DIR, { recursive: true });
+const recipe: Recipe = {
+  title: "Midnight Honey-Butter Toast",
+  ingredients: [
+    "1 thick slice of white bread",
+    "1 tbsp salted butter",
+    "1 tbsp honey",
+    "a pinch of sea salt",
+  ],
+  steps: [
+    "Melt the butter in a pan over medium heat",
+    "Fry the bread 1 minute a side until golden and crisp at the edges",
+    "Move to a plate, drizzle the honey in a slow zigzag, and scatter the salt over the top",
+    "Eat warm, standing at the counter, before the honey drips",
+  ],
+};
 
-const RECIPE = [
-  'Midnight Honey-Butter Toast',
-  '1 thick slice of white bread, 1 tbsp salted butter, 1 tbsp honey, a pinch of sea salt.',
-  'Melt the butter in a pan over medium heat. Fry the bread 1 minute a side until golden and crisp at the edges. Move to a plate, drizzle the honey in a slow zigzag, and scatter the salt over the top. Eat warm, standing at the counter, before the honey drips.',
-].join('\n');
+function formatRecipe(r: Recipe): string {
+  const ingredientLine = r.ingredients.join(", ") + ".";
+  const stepLine = r.steps.join(". ") + ".";
+  return [r.title, ingredientLine, stepLine].join("\n");
+}
 
-writeFileSync(join(OUTPUT_DIR, 'entry.txt'), RECIPE);
+function main(): void {
+  const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+  const text = formatRecipe(recipe);
+
+  if (text.length === 0) {
+    throw new Error("Refusing to write an empty recipe entry.");
+  }
+  if (text.length > 600) {
+    throw new Error(
+      `Recipe entry is ${text.length} characters, over the 600-character limit.`,
+    );
+  }
+
+  let outputReady = false;
+  try {
+    mkdirSync(outputDir, { recursive: true });
+    outputReady = true;
+  } catch (err) {
+    throw new Error(
+      `Could not create output directory "${outputDir}": ${
+        err instanceof Error ? err.message : String(err)
+      }`,
+    );
+  }
+  if (!outputReady) {
+    throw new Error(`Output directory "${outputDir}" is not ready.`);
+  }
+  const target = join(outputDir, "entry.txt");
+  writeFileSync(target, text, "utf8");
+  console.log(`Wrote ${text.length} characters to ${target}`);
+}
+
+main();
